@@ -198,6 +198,17 @@ check('渲染出标题与副标题', () => {
 check('渲染出 4 个真实项目标题', () => {
   for (const item of workspaces) if (!text().includes(item.title)) throw new Error(`缺少项目：${item.title}`)
 })
+check('项目列表为并排网格，默认自适应列数且每张卡片带 SVG 图标', () => {
+  const grid = [...container.querySelectorAll('div')].find((node) => typeof node.style?.gridTemplateColumns === 'string' && node.style.gridTemplateColumns.includes('repeat('))
+  if (!grid) throw new Error('没有找到网格容器')
+  if (!grid.style.gridTemplateColumns.includes('auto-fill')) throw new Error(`默认列数应自适应：${grid.style.gridTemplateColumns}`)
+  const columnsSelect = [...container.querySelectorAll('select')].find((node) => node.getAttribute('aria-label') === '列数')
+  if (!columnsSelect) throw new Error('没有列数选择器')
+  if (columnsSelect.value !== 'auto') throw new Error(`默认列数 = ${columnsSelect.value}`)
+  const cards = grid.querySelectorAll('section')
+  if (cards.length !== 4) throw new Error(`卡片数量 = ${cards.length}`)
+  for (const card of cards) if (!card.querySelector('svg')) throw new Error('卡片缺少图标 svg')
+})
 check('记忆条显示已按项目隔离 + 改回全局共享', () => {
   if (!text().includes('项目记忆已按工作区隔离')) throw new Error('缺少隔离状态')
   if (!text().includes('改回全局共享')) throw new Error('缺少回滚按钮')
@@ -233,6 +244,15 @@ await wait(60)
 check('点「不干预」→ 持久化偏好 off 并显示不干预文案', () => {
   if (window.localStorage.getItem('dsh-project-hub.sidebar-grouping.v1') !== 'off') throw new Error('偏好未写入')
   if (!text().includes('已设为不干预')) throw new Error('缺少不干预文案')
+})
+const columnsSelect = [...container.querySelectorAll('select')].find((node) => node.getAttribute('aria-label') === '列数')
+columnsSelect.value = '3'
+columnsSelect.dispatchEvent(new window.Event('change', { bubbles: true }))
+await wait(60)
+check('列数切换为 3 列 → 网格使用 repeat(3, …) 并写入 localStorage', () => {
+  const grid = [...container.querySelectorAll('div')].find((node) => typeof node.style?.gridTemplateColumns === 'string' && node.style.gridTemplateColumns.includes('repeat('))
+  if (!grid || !grid.style.gridTemplateColumns.includes('repeat(3')) throw new Error(`网格列数未更新：${grid?.style.gridTemplateColumns}`)
+  if (window.localStorage.getItem('dsh-project-hub:columns') !== '3') throw new Error('列数偏好未写入 localStorage')
 })
 
 /* ── 7. 展开会话 + 点击新建会话 ─────────────────────────── */

@@ -213,6 +213,7 @@ assert.ok(joined.includes("项目工作台"), "首帧应渲染标题: " + joined
 assert.ok(joined.includes("正在读取项目…"), "首帧应渲染加载态");
 assert.ok(joined.includes("刷新"), "首帧应渲染刷新按钮");
 assert.ok(joined.includes("按工作区组织会话"), "首帧应渲染副标题");
+assert.ok(joined.includes("列数"), "首帧应渲染列数选择");
 
 const rowTree = rowComp({ size: 16 });
 const svgNode = (function find(node) {
