@@ -79,6 +79,7 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 	/* ── 文案：每项 [中文, English]，两种语言都必须完整 ───── */
 	var TEXT = {
 		nav: ["项目", "Projects"],
+		gridEntry: ["打开项目工作台", "Open project workbench"],
 		title: ["项目工作台", "Project workbench"],
 		subtitle: ["按工作区组织会话；项目内共享记忆与设定", "Sessions organised by workspace; memory and settings are shared inside a project"],
 		refresh: ["刷新", "Refresh"],
@@ -976,6 +977,22 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 		}));
 	}
 
+	/** 侧栏工作区头部入口图标：Windows 徽标式四格（16px，跟随 currentColor）。 */
+	function GridEntryIcon() {
+		return react.createElement("svg", {
+			width: 16,
+			height: 16,
+			viewBox: "0 0 16 16",
+			fill: "currentColor",
+			"aria-hidden": "true"
+		},
+			react.createElement("rect", { x: 1.25, y: 1.25, width: 5.9, height: 5.9, rx: 1.1 }),
+			react.createElement("rect", { x: 8.85, y: 1.25, width: 5.9, height: 5.9, rx: 1.1 }),
+			react.createElement("rect", { x: 1.25, y: 8.85, width: 5.9, height: 5.9, rx: 1.1 }),
+			react.createElement("rect", { x: 8.85, y: 8.85, width: 5.9, height: 5.9, rx: 1.1 })
+		);
+	}
+
 	/* ── 插件装配 ─────────────────────────────────────────── */
 	function apply(ctx) {
 		try {
@@ -1237,6 +1254,78 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 			}
 		}
 
+		/* ── 侧栏工作区头部：四格入口（打开项目工作台）────────
+		 * 通过宿主 sidebar.workspaces.header.action 槽位注册（0.4.0+，宽侧栏才渲染）。
+		 * 宿主把它放在头部最右的按钮组里；注入的 CSS 用 flex order 把该组调到
+		 * 「搜索」左侧，并按宿主的 28px 动作按钮尺寸与主题 token 给按钮上样式。 */
+		var GRID_ENTRY_STYLE_ID = "dsh-project-hub-grid-entry-style";
+
+		function toggleProjectPanel() {
+			try {
+				if (!layout || typeof layout.selectPanel !== "function") {
+					reportClient("mounted", { stage: "grid-entry-error", reason: "layout-unavailable" });
+					return;
+				}
+				var active = false;
+				try {
+					if (layout.panelInfo && typeof layout.panelInfo.getSnapshot === "function") {
+						active = layout.panelInfo.getSnapshot().activePanelId === PANEL_ID;
+					}
+				} catch (error) { active = false; }
+				layout.selectPanel(active ? null : PANEL_ID);
+				reportClient("mounted", { stage: "grid-entry-click", active: active, target: active ? null : PANEL_ID });
+			} catch (error) {
+				reportClient("mounted", { stage: "grid-entry-error", reason: "select-panel-failed", message: messageOf(error).slice(0, 200) });
+			}
+		}
+
+		function ensureGridEntryStyles() {
+			try {
+				if (typeof document === "undefined" || !document.head) return function () {};
+				if (document.getElementById(GRID_ENTRY_STYLE_ID)) return function () {};
+				var style = document.createElement("style");
+				style.id = GRID_ENTRY_STYLE_ID;
+				style.textContent = [
+					/* 标题 → 四格 → 搜索 → 其他动作；搜索槽原生的 margin-left:auto 推力改由四格按钮组承担 */
+					"[data-sidebar-workspace-header] > div:has([data-ph-grid-entry]) { order: 1; margin-left: auto; }",
+					"[data-sidebar-workspace-header] > div:has(input) { order: 2; margin-left: 0; }",
+					"[data-sidebar-workspace-header] > div:not(:has([data-ph-grid-entry])):not(:has(input)) { order: 3; }",
+					"[data-sidebar-workspace-header] .dsh-project-hub-grid-entry { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }",
+					"@media (hover: hover) { [data-sidebar-workspace-header] .dsh-project-hub-grid-entry:hover { background: var(--dsw-alias-interactive-bg-hover); } }",
+					"[data-sidebar-workspace-header] .dsh-project-hub-grid-entry:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -2px; }"
+				].join("\n");
+				document.head.appendChild(style);
+				return function () { try { style.remove(); } catch (error) { /* 忽略 */ } };
+			} catch (error) {
+				return function () {};
+			}
+		}
+
+		function SidebarGridEntry() {
+			if (react && typeof react.useEffect === "function") {
+				react.useEffect(function () {
+					reportClient("mounted", { stage: "grid-entry-rendered", slot: "sidebar.workspaces.header.action" });
+				}, []);
+			}
+			return h("button", {
+				type: "button",
+				className: "dsh-project-hub-grid-entry",
+				"data-ph-grid-entry": "",
+				"aria-label": t("gridEntry"),
+				title: t("gridEntry"),
+				onClick: toggleProjectPanel
+			}, h(GridEntryIcon));
+		}
+
+		var disposeGridEntryStyle = ensureGridEntryStyles();
+		try {
+			if (typeof ctx.effect === "function") {
+				ctx.effect(function () { return disposeGridEntryStyle; }, NS + ": grid entry style");
+			}
+		} catch (error) {
+			/* 样式注入失败只影响外观 */
+		}
+
 		try {
 			beacon("slots-wait", { hasSlots: !!(ctx && ctx.slots) });
 			ctx.slots.inject("main", function () {
@@ -1264,6 +1353,10 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 						label: function () { return t("nav"); }
 					}, function (owner) { return h(FolderIcon, owner || {}); }, "row");
 
+					var disposeGridEntry = registerSafely({
+						name: "sidebar.workspaces.header.action", id: "dsh-project-hub-grid-entry", order: 4, locale: NS
+					}, SidebarGridEntry, "grid-entry");
+
 					console.warn("[dsh-project-hub] client mounted (panel + sidebar entry)");
 					beacon("slots-registered", { panel: PANEL_ID });
 					reportClient("mounted", { panelId: PANEL_ID, services: servicesReady() });
@@ -1276,6 +1369,7 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 						}
 						if (typeof disposeRow === "function") disposeRow();
 						if (typeof disposePanel === "function") disposePanel();
+						if (typeof disposeGridEntry === "function") disposeGridEntry();
 					};
 				});
 			});

@@ -113,7 +113,8 @@ check('插件导出 name / inject / apply', () => {
 const registrations = []
 const disposers = []
 const localeDict = {}
-const calls = { created: [], selection: null, opened: [], groupBy: [] }
+const calls = { created: [], selection: null, opened: [], groupBy: [], panelSelections: [] }
+let activePanelId = null
 const services = {
   sessions: {
     create: async (args) => { calls.created.push(args); return 'session-new-1' },
@@ -130,7 +131,10 @@ const services = {
     startSession: () => {},
     view: { setGroupBy: (mode) => calls.groupBy.push(mode) },
   },
-  layout: { panelInfo: { getSnapshot: () => ({ activePanelId: null }) }, selectPanel: () => {} },
+  layout: {
+    panelInfo: { getSnapshot: () => ({ activePanelId }) },
+    selectPanel: (id) => { calls.panelSelections.push(id); activePanelId = id },
+  },
 }
 const ctx = {
   effect(fn) { const dispose = fn(); disposers.push(dispose); return dispose },
@@ -177,6 +181,41 @@ iconRoot.render(React.createElement(row.Component, { size: 16 }))
 await wait(60)
 check('侧栏图标组件渲染出 svg', () => {
   if (!iconHost.querySelector('svg')) throw new Error('图标没有渲染出 svg')
+})
+
+/* ── 6a. 侧栏工作区头部四格入口（sidebar.workspaces.header.action） ── */
+const gridEntry = registrations.find((entry) => entry.options.name === 'sidebar.workspaces.header.action')
+check('注册侧栏工作区头部四格入口（sidebar.workspaces.header.action）', () => {
+  if (!gridEntry) throw new Error('没有注册 sidebar.workspaces.header.action')
+  if (gridEntry.options.id !== 'dsh-project-hub-grid-entry') throw new Error(`id = ${gridEntry.options.id}`)
+})
+const gridHost = window.document.createElement('div')
+window.document.body.appendChild(gridHost)
+const gridRoot = ReactDOMClient.createRoot(gridHost)
+gridRoot.render(React.createElement(gridEntry.Component, { busy: false, addWorkspace: async () => true }))
+await wait(60)
+check('四格入口渲染为带 4 个格子的按钮（aria-label=打开项目工作台）', () => {
+  const button = gridHost.querySelector('button[data-ph-grid-entry]')
+  if (!button) throw new Error('没有渲染四格按钮')
+  if (button.getAttribute('aria-label') !== '打开项目工作台') throw new Error(`aria-label = ${button.getAttribute('aria-label')}`)
+  const rects = button.querySelectorAll('svg rect')
+  if (rects.length !== 4) throw new Error(`格子数量 = ${rects.length}`)
+})
+check('注入样式把四格入口组调到搜索左侧（flex order）', () => {
+  const style = window.document.getElementById('dsh-project-hub-grid-entry-style')
+  if (!style) throw new Error('没有注入样式')
+  if (!style.textContent.includes('data-ph-grid-entry')) throw new Error('样式缺少四格入口规则')
+  if (!style.textContent.includes('order: 1')) throw new Error('样式缺少 order 规则')
+})
+gridHost.querySelector('button[data-ph-grid-entry]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
+await wait(30)
+check('点击四格入口 → layout.selectPanel("dsh-project-hub") 打开项目工作台', () => {
+  if (calls.panelSelections[0] !== 'dsh-project-hub') throw new Error(`selectPanel = ${calls.panelSelections[0]}`)
+})
+gridHost.querySelector('button[data-ph-grid-entry]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
+await wait(30)
+check('面板激活时再次点击四格入口 → layout.selectPanel(null)', () => {
+  if (calls.panelSelections[1] !== null) throw new Error(`selectPanel = ${calls.panelSelections[1]}`)
 })
 
 const injected = main.options.inject()
@@ -301,6 +340,7 @@ check('locale 字典陈旧时回退中文文案，不显示原始 key', () => {
 
 /* ── 8. 汇总 ─────────────────────────────────────────────── */
 root.unmount()
+gridRoot.unmount()
 dom.window.close()
 console.log(failures.length === 0 ? '\nDOM RENDER OK' : `\nDOM RENDER FAILED: ${failures.length} 项`)
 process.exit(failures.length === 0 ? 0 : 1)

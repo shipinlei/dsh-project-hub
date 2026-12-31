@@ -41,6 +41,7 @@ This plugin fills those gaps without touching DSH internals or session data:
 - **Project cards**: rounded icon (auto-matched from the project name, or custom), name, path (click to copy), session count, last activity, description, default preset/model/reasoning badges;
 - **Side-by-side grid and column count**: the project list is a responsive grid (default "Auto", usually about two columns); the top-right control switches Auto / 1 / 2 / 3 / 4 columns, stored in browser localStorage;
 - **Project icons**: without a custom icon, a preset SVG icon is picked from the project name (colours follow the theme); in Settings you can choose a preset, enter an emoji / characters, or click Auto to restore;
+- **Sidebar grid entry**: a four-square icon button sits in the sidebar "Workspaces" header, just left of the search button; click it to open or close the project workbench (wide sidebar only, hidden while search is expanded);
 - **Session list**: newest first, click to open;
 - **New session**: creates in the project directory, applies the project defaults, then opens it;
 - **Settings**: edit description and defaults (stored in `<profile>/.dsh-project-hub/state.json`, keyed by workspace id);

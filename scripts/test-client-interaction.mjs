@@ -189,6 +189,7 @@ function buildCtx() {
 	let panelDef = null;
 	let panelComp = null;
 	let rowDef = null;
+	let gridDef = null;
 	const serviceTable = {
 		sessions: {
 			async create(args) { calls.push({ kind: "create", args: args }); return "sess-new"; }
@@ -217,12 +218,13 @@ function buildCtx() {
 			inject(name, cb) { return cb(); },
 			register(def, comp) {
 				if (def.name === "main") { panelDef = def; panelComp = comp; }
+				else if (def.name === "sidebar.workspaces.header.action") gridDef = def;
 				else rowDef = def;
 				return function () {};
 			}
 		}
 	};
-	return { ctx: ctx, calls: calls, getPanel: function () { return { def: panelDef, comp: panelComp, row: rowDef }; } };
+	return { ctx: ctx, calls: calls, getPanel: function () { return { def: panelDef, comp: panelComp, row: rowDef, grid: gridDef }; } };
 }
 
 function panelProps(panelDef) {
@@ -254,6 +256,8 @@ function panelProps(panelDef) {
 
 	const built = buildCtx();
 	mod.apply(built.ctx);
+	assert.ok(built.getPanel().grid, "应注册 sidebar.workspaces.header.action 四格入口");
+	assert.strictEqual(built.getPanel().grid.id, "dsh-project-hub-grid-entry");
 	const panelDef = built.getPanel().def;
 	const renderer = makeRenderer(built.getPanel().comp, panelProps(panelDef));
 
