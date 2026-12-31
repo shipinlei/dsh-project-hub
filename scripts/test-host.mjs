@@ -131,7 +131,9 @@ function createFakeHost(options = {}) {
       revision += 1
     },
   }
-  const workspaces = [{ workspaceId: 'ws-1', id: 'ws-1', path: workspaceDir, title: '项目组开发插件' }]
+  const workspaces = options.environmentWorkspace === true
+    ? [{ id: 'ws-1', workspaceId: 'ws-1', defaultEnvironmentId: 'env-1', title: '项目组开发插件' }]
+    : [{ workspaceId: 'ws-1', id: 'ws-1', path: workspaceDir, title: '项目组开发插件' }]
   const workspaceRegistry = {
     get(id) {
       return workspaces.find((workspace) => workspace.id === id || workspace.workspaceId === id)
@@ -139,6 +141,15 @@ function createFakeHost(options = {}) {
     list() {
       return workspaces
     },
+  }
+  if (options.environmentWorkspace === true) {
+    // 模拟 DSH 0.4：工作区实体只带 defaultEnvironmentId，目录由环境主目录给出。
+    workspaceRegistry.environments = {
+      mainDirectory(id) {
+        assert.equal(id, 'env-1')
+        return workspaceDir
+      },
+    }
   }
 
   services.set('settings', settings)
@@ -407,6 +418,19 @@ async function main() {
     assert.equal(res.status, 404)
     assert.equal(res.json.ok, false)
     assert.equal(typeof res.json.error, 'string')
+  })
+
+  await test('GET /rules：0.4 工作区实体无 path 时从环境主目录解析', async () => {
+    const modernHost = createFakeHost({ environmentWorkspace: true })
+    apply(modernHost.ctx)
+    const res = await request(modernHost, 'GET', `${API}/rules?workspaceId=ws-1`)
+    assert.equal(res.status, 200)
+    assert.equal(res.json.ok, true)
+    assert.equal(res.json.projectRoot, path.resolve(workspaceDir))
+    const projectAgents = res.json.files.find((file) => file.path === path.join(workspaceDir, 'AGENTS.md'))
+    assert.ok(projectAgents, '应包含项目根 AGENTS.md')
+    assert.equal(projectAgents.exists, true)
+    assert.match(projectAgents.excerpt, /项目规则/)
   })
 
   await test('POST /memory-scope 切换 storageScope 并回包最新状态', async () => {
