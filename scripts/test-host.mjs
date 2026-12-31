@@ -352,6 +352,7 @@ async function main() {
       JSON.stringify({
         workspaceId: 'ws-1',
         patch: {
+          icon: 'preset:code',
           description: '订单对账系统',
           agentPreset: 'standard',
           provider: 'deepseek-official',
@@ -364,6 +365,7 @@ async function main() {
     assert.equal(posted.status, 200)
     assert.equal(posted.json.ok, true)
     assert.equal(posted.json.workspaceId, 'ws-1')
+    assert.equal(posted.json.project.icon, 'preset:code')
     assert.equal(posted.json.project.description, '订单对账系统')
     assert.equal(posted.json.project.agentPreset, 'standard')
     assert.equal(posted.json.project.provider, 'deepseek-official')

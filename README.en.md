@@ -38,7 +38,9 @@ This plugin fills those gaps without touching DSH internals or session data:
 
 ## Features
 
-- **Project cards**: name, path (click to copy), session count, last activity, description, default preset/model/reasoning badges;
+- **Project cards**: rounded icon (auto-matched from the project name, or custom), name, path (click to copy), session count, last activity, description, default preset/model/reasoning badges;
+- **Side-by-side grid and column count**: the project list is a responsive grid (default "Auto", usually about two columns); the top-right control switches Auto / 1 / 2 / 3 / 4 columns, stored in browser localStorage;
+- **Project icons**: without a custom icon, a preset SVG icon is picked from the project name (colours follow the theme); in Settings you can choose a preset, enter an emoji / characters, or click Auto to restore;
 - **Session list**: newest first, click to open;
 - **New session**: creates in the project directory, applies the project defaults, then opens it;
 - **Settings**: edit description and defaults (stored in `<profile>/.dsh-project-hub/state.json`, keyed by workspace id);
@@ -83,7 +85,7 @@ curl http://127.0.0.1:<port>/dsh-project-hub/api/health
 ## Usage
 
 1. **Memory isolation**: open the Projects panel and click "Isolate memory per project" — this writes `storageScope=workspaces` through the official settings service and takes effect immediately; "Share one global memory" rolls it back.
-2. **Project defaults**: project card → Settings, fill in description / preset / model / reasoning, save.
+2. **Project defaults and icon**: project card → Settings, change the icon (preset / emoji / auto) and fill in description / preset / model / reasoning, save. Clicking the card icon opens Settings too.
 3. **New session per project**: project card → New session — the session's cwd is the project directory and the defaults are applied automatically.
 4. **Rules**: project card → Project rules — hierarchical rule files with excerpts, in the official order.
 5. **Sidebar grouping**: applied at startup by default. To opt out, click "Leave as is" in the sidebar-ordering bar; afterwards use the sidebar's own "View options" to switch freely.
