@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-31
+
+### Changed
+
+- 适配 DSH `0.4.0-rc.1`：`engines.dsh` 放宽为 `>=0.2.0-rc.2 <0.5.0-0`。
+
+### Fixed
+
+- **0.4 项目规则预览 404**：工作区实体（`WorkspaceEntity`）不再有 `path`，改为从 `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)` 取主目录，并保留旧版 `workspace.path` 回退，`GET /dsh-project-hub/api/rules?workspaceId=` 恢复可用。
+- 宿主契约测试新增 0.4 形态用例（工作区实体无 `path`、只有 `defaultEnvironmentId`）。
+
 ## [0.1.0] - 2026-11-11
 
 首个公开版本。

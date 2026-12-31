@@ -53,7 +53,7 @@ DSH 原生已经能按工作区（workspace）分组显示会话，但项目之�
 
 ### 前提
 
-- DeepSeek Harness `0.2.x`（`engines.dsh = ">=0.2.0-rc.2 <0.3.0-0"`，已在 **0.2.2-rc.1 桌面版**实测）；
+- DeepSeek Harness `0.2.x - 0.4.x`（`engines.dsh = ">=0.2.0-rc.2 <0.5.0-0"`；原版在 **0.2.2-rc.1 桌面版**实测，本分支已适配 **0.4.0-rc.1**）；
 - 一个 DSH profile（桌面应用默认 `desktop`）。
 
 ### 方式一：`plugin_manager`（推荐）
@@ -93,9 +93,9 @@ curl http://127.0.0.1:<port>/dsh-project-hub/api/health
 
 ## 兼容性
 
-- 实测环境：DSH `0.2.2-rc.1` 桌面版（Windows，Electron + `dsh-app://` 页面）；
+- 适配环境：DSH `0.4.0-rc.1` 桌面版（Windows）——`0.4` 起工作区实体 `WorkspaceEntity` 不再带 `path`，`GET /dsh-project-hub/api/rules?workspaceId=` 改从 `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)` 取主目录（保留旧版 `workspace.path` 直接回退，`0.2` 时代行为不变）；
 - 纯 Web profile 理论可用；桌面端 HTTP 请求会走宿主鉴权网关，插件已按官方 `dshmarket` 的做法在 desktop profile 下跳过浏览器凭证校验（`/health` 为回环免鉴权诊断接口）；
-- 官方 `sidebar.workspaces` 槽位**不替换**，只通过 `uiWorkspace.view.setGroupBy()` 切换官方分组模式；
+- 官方 `sidebar.workspaces` 槽位**不替换**，只通过 `uiWorkspace.view.setGroupBy()` 切换官方分组模式（`0.4.0-rc.1` 运行期仍保留该字段，但类型上已不再声明，若宿主后续移除会退化为「当前宿主未提供侧栏视图接口」的提示，不影响面板其它功能）；
 - Claude Code 风格皮肤（`dsh-claude-style`）的「日期视图」会每页重新打开并强制单列表，插件用它的 `dsh-claude-toggle-date-view` 事件 + body 属性兼容；皮肤若升级改动该契约，最多退化为「启动时切一次官方分组」。
 
 ## 已知限制

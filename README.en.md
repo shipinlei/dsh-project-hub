@@ -50,7 +50,7 @@ This plugin fills those gaps without touching DSH internals or session data:
 
 ### Requirements
 
-- DeepSeek Harness `0.2.x` (`engines.dsh = ">=0.2.0-rc.2 <0.3.0-0"`, tested on **0.2.2-rc.1 desktop**);
+- DeepSeek Harness `0.2.x - 0.4.x` (`engines.dsh = ">=0.2.0-rc.2 <0.5.0-0"`; originally tested on **0.2.2-rc.1 desktop**, this branch is adapted for **0.4.0-rc.1**);
 - A DSH profile (the desktop app uses `desktop`).
 
 ### Option A — `plugin_manager`
@@ -90,9 +90,9 @@ curl http://127.0.0.1:<port>/dsh-project-hub/api/health
 
 ## Compatibility
 
-- Tested on DSH `0.2.2-rc.1` desktop (Windows, Electron, `dsh-app://` page);
+- Adapted for DSH `0.4.0-rc.1` desktop (Windows) — since `0.4` the workspace entity (`WorkspaceEntity`) no longer carries `path`, so `GET /dsh-project-hub/api/rules?workspaceId=` resolves the main directory via `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)` (the legacy direct `workspace.path` fallback is kept, so `0.2` behaviour is unchanged);
 - Plain Web profiles should work too. On desktop the HTTP routes go through the host auth gate; the plugin skips the browser-credential check for the desktop profile the same way the official `dshmarket` plugin does (`/health` is a loopback-only diagnostic endpoint);
-- The official `sidebar.workspaces` slot is **not** replaced; grouping is switched via `uiWorkspace.view.setGroupBy()`;
+- The official `sidebar.workspaces` slot is **not** replaced; grouping is switched via `uiWorkspace.view.setGroupBy()` (`0.4.0-rc.1` still keeps that field at runtime, though it is no longer declared in the types; if a later host removes it, the plugin degrades to a "no sidebar view interface" notice without affecting the rest of the panel);
 - The Claude Code style skin (`dsh-claude-style`) forces a flat date view on every page load; the plugin integrates via its `dsh-claude-toggle-date-view` event plus the body attribute. If a skin update changes that contract, the worst case is "grouping applied once at startup".
 
 ## Known limitations

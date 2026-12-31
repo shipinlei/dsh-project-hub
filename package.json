@@ -1,6 +1,6 @@
 {
   "name": "dsh-project-hub",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "DSH 项目工作台：按工作区（项目）组织会话，项目内共享记忆与设定。Project workbench for DeepSeek Harness.",
   "license": "MIT",
   "author": "shipinlei",
@@ -28,7 +28,7 @@
     "web-ui"
   ],
   "engines": {
-    "dsh": ">=0.2.0-rc.2 <0.3.0-0"
+    "dsh": ">=0.2.0-rc.2 <0.5.0-0"
   },
   "dsh": {
     "bundle": {
