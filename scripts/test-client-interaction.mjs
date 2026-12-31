@@ -189,6 +189,7 @@ function buildCtx() {
 	let panelDef = null;
 	let panelComp = null;
 	let rowDef = null;
+	let gridDef = null;
 	const serviceTable = {
 		sessions: {
 			async create(args) { calls.push({ kind: "create", args: args }); return "sess-new"; }
@@ -217,12 +218,13 @@ function buildCtx() {
 			inject(name, cb) { return cb(); },
 			register(def, comp) {
 				if (def.name === "main") { panelDef = def; panelComp = comp; }
+				else if (def.name === "sidebar.workspaces.header.action") gridDef = def;
 				else rowDef = def;
 				return function () {};
 			}
 		}
 	};
-	return { ctx: ctx, calls: calls, getPanel: function () { return { def: panelDef, comp: panelComp, row: rowDef }; } };
+	return { ctx: ctx, calls: calls, getPanel: function () { return { def: panelDef, comp: panelComp, row: rowDef, grid: gridDef }; } };
 }
 
 function panelProps(panelDef) {
@@ -254,6 +256,8 @@ function panelProps(panelDef) {
 
 	const built = buildCtx();
 	mod.apply(built.ctx);
+	assert.ok(built.getPanel().grid, "应注册 sidebar.workspaces.header.action 四格入口");
+	assert.strictEqual(built.getPanel().grid.id, "dsh-project-hub-grid-entry");
 	const panelDef = built.getPanel().def;
 	const renderer = makeRenderer(built.getPanel().comp, panelProps(panelDef));
 
@@ -295,18 +299,33 @@ function panelProps(panelDef) {
 	assert.strictEqual(textarea.props.value, "订单对账系统", "描述应预填项目元数据");
 	const presetInput = findNodes(tree, function (n) { return n.type === "input" && n.props.placeholder === "standard"; })[0];
 	assert.ok(presetInput && presetInput.props.value === "standard", "agentPreset 输入框应预填");
-	const select = findNodes(tree, function (n) { return n.type === "select"; })[0];
+	const select = findNodes(tree, function (n) { return n.type === "select" && n.props.value === "high"; })[0];
 	assert.strictEqual(select.props.value, "high", "推理强度应预填 high");
 	textarea.props.onChange({ target: { value: "更详细的描述" } });
+	tree = await renderer.settle();
+	// 自定义图标：填写 emoji 后保存应写入 patch.icon
+	const iconInput = findNodes(tree, function (n) { return n.type === "input" && n.props.placeholder === "输入 emoji 或字符"; })[0];
+	assert.ok(iconInput, "设置应有图标输入框");
+	iconInput.props.onChange({ target: { value: "🚀" } });
 	tree = await renderer.settle();
 	await buttonByText(tree, "保存").props.onClick();
 	tree = await renderer.settle();
 	const savedPost = fetchLog.filter(function (entry) { return entry.method === "POST" && entry.path === "/dsh-project-hub/api/project"; }).pop();
 	assert.deepStrictEqual(savedPost.body, {
 		workspaceId: "ws-alpha",
-		patch: { description: "更详细的描述", agentPreset: "standard", provider: "deepseek-official", model: "deepseek-flash", reasoningEffort: "high" }
+		patch: { icon: "🚀", description: "更详细的描述", agentPreset: "standard", provider: "deepseek-official", model: "deepseek-flash", reasoningEffort: "high" }
 	}, "保存应 POST 正确 patch");
 	assert.ok(findNodes(tree, function (n) { return n.type === "span" && textOf(n).includes("已保存"); }).length === 1, "保存后应显示「已保存」");
+
+	// 列数切换：右上角选择 3 列 → 网格 style 跟随
+	const columnsSelect = findNodes(tree, function (n) { return n.type === "select" && n.props["aria-label"] === "列数"; })[0];
+	assert.ok(columnsSelect, "应提供列数选择");
+	assert.strictEqual(columnsSelect.props.value, "auto", "默认列数应为自动");
+	columnsSelect.props.onChange({ target: { value: "3" } });
+	tree = await renderer.settle();
+	const grid = findNodes(tree, function (n) { return n.type === "div" && n.props.style && typeof n.props.style.gridTemplateColumns === "string" && n.props.style.gridTemplateColumns.indexOf("repeat(") === 0; })[0];
+	assert.ok(grid, "项目列表应渲染为网格");
+	assert.ok(grid.props.style.gridTemplateColumns.includes("repeat(3, minmax(0, 1fr))"), "选择 3 列后应使用 repeat(3, ...): " + grid.props.style.gridTemplateColumns);
 
 	// 展开项目规则：懒加载 + scope 中文标签 + excerpt
 	tree = await renderer.settle();

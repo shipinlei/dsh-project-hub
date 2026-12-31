@@ -4,6 +4,30 @@
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-31
+
+### Added
+
+- **侧栏四格入口**：宽侧栏「工作区」头部、搜索按钮左侧新增四格图标按钮（Windows 徽标式四格），点击打开 / 关闭「项目工作台」面板；通过宿主 `sidebar.workspaces.header.action` 槽位注册，样式沿用 `--dsw-alias-*` 主题 token，搜索展开或收起为窄栏时自动隐藏。
+
+## [0.1.2] - 2026-12-31
+
+### Added
+
+- **并排卡片与列数选择**：项目列表改为响应式网格，默认「自动」（随面板宽度自适应，通常约两列）；标题栏右上角可切换 自动 / 1 / 2 / 3 / 4 列，偏好保存在浏览器 localStorage（`dsh-project-hub:columns`）。
+- **项目图标**：项目卡片显示圆角图标；未设置时按项目名自动匹配预设 SVG 图标（颜色使用主题 token）；在项目「设置」中可选择预设图标、输入 emoji / 1~2 个字符，或留空恢复自动。图标存在项目元数据 `icon` 字段（`preset:<id>` 或短文本，最长 32 字符）。
+
+## [0.1.1] - 2026-12-31
+
+### Changed
+
+- 适配 DSH `0.4.0-rc.1`：`engines.dsh` 放宽为 `>=0.2.0-rc.2 <0.5.0-0`。
+
+### Fixed
+
+- **0.4 项目规则预览 404**：工作区实体（`WorkspaceEntity`）不再有 `path`，改为从 `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)` 取主目录，并保留旧版 `workspace.path` 回退，`GET /dsh-project-hub/api/rules?workspaceId=` 恢复可用。
+- 宿主契约测试新增 0.4 形态用例（工作区实体无 `path`、只有 `defaultEnvironmentId`）。
+
 ## [0.1.0] - 2026-11-11
 
 首个公开版本。

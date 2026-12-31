@@ -79,6 +79,7 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 	/* ── 文案：每项 [中文, English]，两种语言都必须完整 ───── */
 	var TEXT = {
 		nav: ["项目", "Projects"],
+		gridEntry: ["打开项目工作台", "Open project workbench"],
 		title: ["项目工作台", "Project workbench"],
 		subtitle: ["按工作区组织会话；项目内共享记忆与设定", "Sessions organised by workspace; memory and settings are shared inside a project"],
 		refresh: ["刷新", "Refresh"],
@@ -151,7 +152,14 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 		ruleMissing: ["缺失", "missing"],
 		ruleLoading: ["正在读取规则…", "Reading rules…"],
 		ruleFailed: ["规则读取失败：", "Could not read rules: "],
-		ruleEmpty: ["没有候选规则文件。", "No rule files found."]
+		ruleEmpty: ["没有候选规则文件。", "No rule files found."],
+		columns: ["列数", "Columns"],
+		columnsAuto: ["自动", "Auto"],
+		icon: ["图标", "Icon"],
+		iconAuto: ["自动（按项目名匹配）", "Auto (match by project name)"],
+		iconAutoHint: ["留空使用自动图标，也可输入 emoji 或 1~2 个字符", "Leave empty for an automatic icon, or type an emoji / up to 2 characters"],
+		iconPlaceholder: ["输入 emoji 或字符", "Emoji or characters"],
+		iconChange: ["点击更换图标", "Click to change icon"]
 	};
 	var zh = {};
 	var en = {};
@@ -199,6 +207,22 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 	function withKey(map, key, value) { var next = Object.assign({}, map); next[key] = value; return next; }
 	function withoutKey(map, key) { var next = Object.assign({}, map); delete next[key]; return next; }
 
+	var COLUMNS_PREF_KEY = "dsh-project-hub:columns";
+
+	/** 列表列数偏好（本插件自己的 localStorage 键）：auto | 1 | 2 | 3 | 4；读不到时回落 auto。 */
+	function readColumnsPref() {
+		try {
+			var saved = window.localStorage.getItem(COLUMNS_PREF_KEY);
+			return saved === "auto" || saved === "1" || saved === "2" || saved === "3" || saved === "4" ? saved : "auto";
+		} catch (error) { return "auto"; }
+	}
+
+	function writeColumnsPref(value) {
+		var normalized = value === "auto" || value === "1" || value === "2" || value === "3" || value === "4" ? value : "auto";
+		try { window.localStorage.setItem(COLUMNS_PREF_KEY, normalized); } catch (error) { /* 存储不可用时仅本次生效 */ }
+		return normalized;
+	}
+
 	/* ── HTTP（契约见 docs/接口约定.md） ───────────────────── */
 	function apiUrl(path) {
 		try {
@@ -243,10 +267,11 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 	};
 
 	/* ── 项目元数据小工具 ─────────────────────────────────── */
-	var EMPTY_META = { description: "", agentPreset: null, provider: null, model: null, reasoningEffort: null };
+	var EMPTY_META = { icon: null, description: "", agentPreset: null, provider: null, model: null, reasoningEffort: null };
 
 	function makeDraft(meta) {
 		return {
+			icon: meta && meta.icon || "",
 			description: meta && meta.description || "",
 			agentPreset: meta && meta.agentPreset || "",
 			provider: meta && meta.provider || "",
@@ -261,7 +286,7 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 
 	/* ── 样式：只使用 --dsw-alias-* 主题 token ────────────── */
 	var S = {
-		page: { padding: "28px 32px", maxWidth: 960, margin: "0 auto", height: "100%", overflowY: "auto", boxSizing: "border-box", fontSize: 14, color: "var(--dsw-alias-label-primary)" },
+		page: { padding: "28px 32px", maxWidth: 1280, margin: "0 auto", height: "100%", overflowY: "auto", boxSizing: "border-box", fontSize: 14, color: "var(--dsw-alias-label-primary)" },
 		header: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 18 },
 		headerMain: { minWidth: 0, flex: "1 1 320px" },
 		headerActions: { display: "flex", alignItems: "center", gap: 10, flex: "0 0 auto" },
@@ -283,9 +308,11 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 		memoryActions: { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 },
 		statusDot: { width: 7, height: 7, flex: "0 0 auto", borderRadius: "50%", background: "var(--dsw-alias-brand-primary)" },
 		code: { fontFamily: MONO, fontSize: 11.5, padding: "1px 6px", borderRadius: "var(--dsw-radius-sm)", background: "var(--dsw-alias-bg-layer-2)", color: "var(--dsw-alias-label-secondary)" },
-		card: { marginBottom: 12, padding: "16px 18px", border: "1px solid var(--dsw-alias-border-l2)", borderRadius: "var(--dsw-radius-lg)", background: "var(--dsw-alias-bg-layer-1)" },
+		grid: { display: "grid", gap: 14, alignItems: "start" },
+		card: { padding: "16px 18px", border: "1px solid var(--dsw-alias-border-l2)", borderRadius: "var(--dsw-radius-lg)", background: "var(--dsw-alias-bg-layer-1)" },
 		cardHead: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" },
-		cardMain: { flex: "1 1 320px", minWidth: 0 },
+		cardIdentity: { display: "flex", alignItems: "flex-start", gap: 12, flex: "1 1 260px", minWidth: 0 },
+		cardMain: { flex: "1 1 0", minWidth: 0 },
 		cardTitleRow: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 4 },
 		cardTitle: { maxWidth: "100%", fontSize: 15.5, lineHeight: 1.4, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
 		cardActions: { display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6, flexWrap: "wrap", flex: "0 1 auto" },
@@ -320,7 +347,15 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 		buttonPrimary: { borderColor: "var(--dsw-alias-brand-primary)", color: "var(--dsw-alias-brand-primary)" },
 		buttonActive: { borderColor: "var(--dsw-alias-brand-primary)", background: "var(--dsw-alias-bg-module-platform)" },
 		buttonHover: { background: "var(--dsw-alias-interactive-bg-hover)" },
-		buttonDisabled: { opacity: 0.5, cursor: "default" }
+		buttonDisabled: { opacity: 0.5, cursor: "default" },
+		columnsWrap: { display: "inline-flex", alignItems: "center", gap: 6 },
+		columnsSelect: { padding: "4px 8px", border: "1px solid var(--dsw-alias-border-l2)", borderRadius: "var(--dsw-radius-md)", background: "var(--dsw-alias-bg-layer-2)", color: "var(--dsw-alias-label-primary)", font: "inherit", fontSize: 12.5, cursor: "pointer" },
+		iconBox: { flex: "0 0 auto", display: "inline-flex", alignItems: "center", justifyContent: "center", lineHeight: 1, boxSizing: "border-box" },
+		iconText: { fontWeight: 600, lineHeight: 1 },
+		iconPickerRow: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" },
+		iconGrid: { display: "flex", flexWrap: "wrap", gap: 6 },
+		iconOption: { width: 34, height: 34, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0, border: "1px solid var(--dsw-alias-border-l2)", borderRadius: "var(--dsw-radius-md)", background: "var(--dsw-alias-bg-layer-2)", cursor: "pointer" },
+		iconOptionActive: { borderColor: "var(--dsw-alias-brand-primary)", boxShadow: "0 0 0 1px var(--dsw-alias-brand-primary)" }
 	};
 
 	/* ── 基础小组件 ───────────────────────────────────────── */
@@ -403,6 +438,94 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 				h("span", { style: S.sessionTime }, formatRelative(toMs(session.updatedAt), t))));
 	}
 
+	/* ── 项目图标：自动匹配 / 预设 / 自定义 emoji ──────────── */
+	var ICON_PRESETS = [
+		{ id: "folder", paths: ["M3 7.5A1.5 1.5 0 0 1 4.5 6h4l1.8 2h7.2A1.5 1.5 0 0 1 19 9.5v7A1.5 1.5 0 0 1 17.5 18h-13A1.5 1.5 0 0 1 3 16.5z"] },
+		{ id: "code", paths: ["m8 8-4 4 4 4", "M16 8l4 4-4 4", "M13.5 6l-3 12"] },
+		{ id: "terminal", paths: ["M4 5h16v14H4z", "M7.5 10l2.5 2-2.5 2", "M12.5 14h4"] },
+		{ id: "book", paths: ["M12 6c-2-1.6-4.4-2-7-1.5v13c2.6-.5 5-.1 7 1.5 2-1.6 4.4-2 7-1.5v-13c-2.6-.5-5-.1-7 1.5z", "M12 6v13"] },
+		{ id: "chart", paths: ["M4 20h16", "M6.5 16.5v-5", "M11 16.5V7", "M15.5 16.5v-8", "M20 16.5V4"] },
+		{ id: "globe", paths: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M3 12h18", "M12 3c2.8 2.6 2.8 15.4 0 18", "M12 3c-2.8 2.6-2.8 15.4 0 18"] },
+		{ id: "star", paths: ["m12 4.2 2.3 4.7 5.2.8-3.8 3.6.9 5.2L12 16l-4.6 2.5.9-5.2L4.5 9.7l5.2-.8z"] },
+		{ id: "bolt", paths: ["M13 3 5.5 13.5H11L10 21l7.5-10.5H12z"] },
+		{ id: "image", paths: ["M4 5h16v14H4z", "M4.5 16.5l4.5-4.5 3.5 3.5 2.5-2.5 4.5 4.5", "M9 9.5a.6.6 0 1 0 .01 0"] },
+		{ id: "box", paths: ["M12 3l8 4.5v9L12 21l-8-4.5v-9z", "M4.3 7.6 12 12l7.7-4.4", "M12 12v9"] },
+		{ id: "doc", paths: ["M6 3h8l4 4v14H6z", "M14 3v4h4", "M9 12h6", "M9 16h6"] },
+		{ id: "palette", paths: ["M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.7-.4-1.3-.4-1.9 0-.9.8-1.6 1.8-1.6H17a4 4 0 0 0 4-4c0-4.8-3.9-8.7-9-8.7z", "M7.5 10.5h.01", "M10 7.5h.01", "M14 7.5h.01", "M16.5 10.5h.01"] }
+	];
+
+	function hashString(value) {
+		var text = String(value || "");
+		var hash = 2166136261;
+		for (var i = 0; i < text.length; i++) {
+			hash ^= text.charCodeAt(i);
+			hash = Math.imul(hash, 16777619);
+		}
+		return hash >>> 0;
+	}
+
+	function findIconPreset(id) {
+		for (var i = 0; i < ICON_PRESETS.length; i++) { if (ICON_PRESETS[i].id === id) return ICON_PRESETS[i]; }
+		return null;
+	}
+
+	/** icon 约定：空 = 按项目名自动匹配；"preset:<id>" = 预设图标；其它短文本 = 自定义 emoji/字符。 */
+	function resolveProjectIcon(icon, name, hint) {
+		var hash = hashString(String(name || "") + "|" + String(hint || ""));
+		var raw = typeof icon === "string" ? icon.trim() : "";
+		if (raw.indexOf("preset:") === 0) {
+			var preset = findIconPreset(raw.slice(7));
+			if (preset) return { kind: "preset", preset: preset };
+		}
+		if (raw !== "") return { kind: "text", text: raw.slice(0, 4) };
+		return { kind: "preset", preset: ICON_PRESETS[hash % ICON_PRESETS.length] };
+	}
+
+	function ProjectIcon(props) {
+		var resolved = resolveProjectIcon(props.icon, props.name, props.hint);
+		var size = props.size || 38;
+		var box = Object.assign({}, S.iconBox, {
+			width: size, height: size, borderRadius: Math.round(size * 0.27), fontSize: Math.round(size * 0.5),
+			background: "var(--dsw-alias-bg-layer-2)",
+			color: "var(--dsw-alias-brand-primary)"
+		});
+		var visual = resolved.kind === "text"
+			? h("span", { style: S.iconText }, resolved.text)
+			: h("svg", { width: Math.round(size * 0.56), height: Math.round(size * 0.56), viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" },
+				resolved.preset.paths.map(function (d, index) { return h("path", { key: String(index), d: d }); }));
+		if (typeof props.onClick === "function") {
+			return h("button", { type: "button", title: props.title || "", style: Object.assign({}, box, { border: "none", padding: 0, cursor: "pointer", font: "inherit" }), onClick: props.onClick }, visual);
+		}
+		return h("span", { style: box, title: props.title || undefined }, visual);
+	}
+
+	function IconPicker(props) {
+		var t = props.t;
+		var value = typeof props.value === "string" ? props.value : "";
+		var activePreset = value.indexOf("preset:") === 0 ? value.slice(7) : null;
+		var textValue = activePreset === null ? value : "";
+		return h("div", { style: S.field },
+			h("span", { style: S.fieldLabel }, t("icon")),
+			h("div", { style: S.iconPickerRow },
+				h(ProjectIcon, { icon: value, name: props.name, hint: props.hint, size: 38 }),
+				h("input", {
+					style: Object.assign({}, S.input, { flex: "1 1 160px", width: "auto" }), value: textValue, maxLength: 8,
+					placeholder: t("iconPlaceholder"), "aria-label": t("icon"),
+					onChange: function (event) { props.onChange(String(event.target.value || "").slice(0, 8)); }
+				}),
+				h(Button, { small: true, active: value === "", onClick: function () { props.onChange(""); } }, t("iconAuto"))),
+			h("div", { style: S.iconGrid },
+				ICON_PRESETS.map(function (preset) {
+					var active = activePreset === preset.id;
+					return h("button", {
+						key: preset.id, type: "button", title: preset.id,
+						style: active ? Object.assign({}, S.iconOption, S.iconOptionActive) : S.iconOption,
+						onClick: function () { props.onChange("preset:" + preset.id); }
+					}, h(ProjectIcon, { icon: "preset:" + preset.id, name: props.name, hint: props.hint, size: 28 }));
+				})),
+			h("span", { style: S.mutedInline }, t("iconAutoHint")));
+	}
+
 	/* ── 项目默认设置表单 ─────────────────────────────────── */
 	function SettingsForm(props) {
 		var t = props.t;
@@ -418,6 +541,14 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 			return h(Field, { label: label }, h("input", { style: S.input, value: draft[field] || "", placeholder: placeholder, onChange: change(field) }));
 		}
 		return h("div", { style: S.subsection },
+			h(IconPicker, {
+				t: t, value: draft.icon || "", name: props.workspaceTitle || "", hint: props.workspaceId || "",
+				onChange: function (nextIcon) {
+					var next = Object.assign({}, draft);
+					next.icon = nextIcon;
+					props.onChange(next);
+				}
+			}),
 			h(Field, { label: t("description") },
 				h("textarea", { style: Object.assign({}, S.input, S.textarea), value: draft.description || "", placeholder: t("descriptionPlaceholder"), onChange: change("description") })),
 			h("div", { style: S.formGrid },
@@ -488,22 +619,24 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 
 		return h("section", { style: S.card },
 			h("div", { style: S.cardHead },
-				h("div", { style: S.cardMain },
-					h("div", { style: S.cardTitleRow },
-						h("span", { style: S.cardTitle, title: workspace.path || title }, title),
-						badges.map(function (badge, index) {
-							return h("span", { key: String(index), style: S.badge }, badge[0] + " " + badge[1]);
-						})),
-					h("div", { style: S.metaLine }, metaLine),
-					h("div", { style: S.pathRow },
-						h("button", {
-							type: "button", style: S.pathButton, title: t("copyPath"),
-							onClick: function () { actions.copy(workspaceId, workspace.path); }
-						}, workspace.path || ""),
-						props.copy
-							? h("span", { style: props.copy.ok ? S.copyOk : S.copyFail },
-								props.copy.ok ? t("copied") : t("copyFailed") + (props.copy.error || ""))
-							: null)),
+				h("div", { style: S.cardIdentity },
+					h(ProjectIcon, { icon: meta.icon, name: title, hint: workspaceId, size: 38, title: t("iconChange"), onClick: function () { actions.toggle(workspaceId, "settings"); } }),
+					h("div", { style: S.cardMain },
+						h("div", { style: S.cardTitleRow },
+							h("span", { style: S.cardTitle, title: workspace.path || title }, title),
+							badges.map(function (badge, index) {
+								return h("span", { key: String(index), style: S.badge }, badge[0] + " " + badge[1]);
+							})),
+						h("div", { style: S.metaLine }, metaLine),
+						h("div", { style: S.pathRow },
+							h("button", {
+								type: "button", style: S.pathButton, title: t("copyPath"),
+								onClick: function () { actions.copy(workspaceId, workspace.path); }
+							}, workspace.path || ""),
+							props.copy
+								? h("span", { style: props.copy.ok ? S.copyOk : S.copyFail },
+									props.copy.ok ? t("copied") : t("copyFailed") + (props.copy.error || ""))
+								: null))),
 				h("div", { style: S.cardActions },
 					h(Button, { small: true, primary: true, disabled: Boolean(props.creating), onClick: function () { actions.create(workspaceId, meta); } },
 						props.creating ? t("creating") : t("newSession")),
@@ -526,6 +659,7 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 			expand.settings
 				? h(SettingsForm, {
 					t: t, draft: draft, saving: Boolean(props.saving), message: props.saveMessage,
+					workspaceTitle: title, workspaceId: workspaceId,
 					onChange: function (nextDraft) { actions.changeDraft(workspaceId, nextDraft); },
 					onSave: function () { actions.save(workspaceId, draft); }
 				})
@@ -559,6 +693,7 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 		var [errorBanner, setErrorBanner] = react.useState(null);
 		var [sidebarPref, setSidebarPref] = react.useState(typeof props.sidebarPref === "string" ? props.sidebarPref : "on");
 		var [groupMsg, setGroupMsg] = react.useState(null);
+		var [columnsPref, setColumnsPref] = react.useState(readColumnsPref());
 
 		// 宿主注入的 standardProps 选择器钩子；缺失时降级为空数据（不崩溃）
 		var workspaces = useWorkspaces(selectWorkspaceItems) || [];
@@ -627,6 +762,7 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 
 		async function saveSettings(workspaceId, draft) {
 			var patch = {
+				icon: emptyToNull(draft.icon),
 				description: emptyToNull(draft.description),
 				agentPreset: emptyToNull(draft.agentPreset),
 				provider: emptyToNull(draft.provider),
@@ -730,6 +866,12 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 			if (aliveRef.current) { setSidebarPref("off"); setGroupMsg(null); }
 		}
 
+		// 列数偏好：auto 自适应（按面板宽度自动排），1~4 固定列数
+		function changeColumns(event) {
+			var next = writeColumnsPref(event && event.target ? event.target.value : "auto");
+			setColumnsPref(next);
+		}
+
 		// 工作区 + 项目元数据合成卡片数据，按最近活跃倒序
 		var stateData = query.data;
 		var projectsMeta = (stateData && stateData.projects) || {};
@@ -775,7 +917,11 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 		} else if (items.length === 0) {
 			body = h("div", { style: S.stateCard }, h("span", { style: S.muted }, t("empty")));
 		} else {
-			body = items.map(function (item) {
+			var columnCount = columnsPref === "auto" ? "auto" : String(Math.max(1, Math.min(4, parseInt(columnsPref, 10) || 2)));
+			var gridStyle = Object.assign({}, S.grid, {
+				gridTemplateColumns: columnCount === "auto" ? "repeat(auto-fill, minmax(320px, 1fr))" : "repeat(" + columnCount + ", minmax(0, 1fr))"
+			});
+			body = h("div", { style: gridStyle }, items.map(function (item) {
 				var workspaceId = item.workspace.workspaceId;
 				return h(ProjectCard, {
 					key: workspaceId, t: t, workspace: item.workspace, meta: item.meta, sessions: item.rows,
@@ -785,7 +931,7 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 					saveMessage: saveMsgByWid[workspaceId] || null, createError: createErrorByWid[workspaceId] || null,
 					copy: copyState && copyState.workspaceId === workspaceId ? copyState : null, actions: actions
 				});
-			});
+			}));
 		}
 
 		return h("div", { style: S.page },
@@ -794,6 +940,11 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 					h("h1", { style: S.h1 }, t("title")),
 					h("p", { style: S.subtitle }, t("subtitle"))),
 				h("div", { style: S.headerActions },
+					h("label", { style: S.columnsWrap },
+						h("span", { style: S.mutedInline }, t("columns")),
+						h("select", { style: S.columnsSelect, value: columnsPref, "aria-label": t("columns"), onChange: changeColumns },
+							h("option", { value: "auto" }, t("columnsAuto")),
+							["1", "2", "3", "4"].map(function (count) { return h("option", { key: count, value: count }, count); }))),
 					query.busy ? h("span", { style: S.mutedInline }, t("refreshing")) : null,
 					h(Button, { onClick: function () { load(); }, disabled: Boolean(query.busy) }, t("refresh")))),
 			stateData
@@ -824,6 +975,22 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 		}, react.createElement("path", {
 			d: "M1.75 4.25c0-.55.45-1 1-1h3.1c.33 0 .64.16.83.43l.67.95h5.9c.55 0 1 .45 1 1v6.12c0 .55-.45 1-1 1H2.75c-.55 0-1-.45-1-1z"
 		}));
+	}
+
+	/** 侧栏工作区头部入口图标：Windows 徽标式四格（16px，跟随 currentColor）。 */
+	function GridEntryIcon() {
+		return react.createElement("svg", {
+			width: 16,
+			height: 16,
+			viewBox: "0 0 16 16",
+			fill: "currentColor",
+			"aria-hidden": "true"
+		},
+			react.createElement("rect", { x: 1.25, y: 1.25, width: 5.9, height: 5.9, rx: 1.1 }),
+			react.createElement("rect", { x: 8.85, y: 1.25, width: 5.9, height: 5.9, rx: 1.1 }),
+			react.createElement("rect", { x: 1.25, y: 8.85, width: 5.9, height: 5.9, rx: 1.1 }),
+			react.createElement("rect", { x: 8.85, y: 8.85, width: 5.9, height: 5.9, rx: 1.1 })
+		);
 	}
 
 	/* ── 插件装配 ─────────────────────────────────────────── */
@@ -1087,6 +1254,78 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 			}
 		}
 
+		/* ── 侧栏工作区头部：四格入口（打开项目工作台）────────
+		 * 通过宿主 sidebar.workspaces.header.action 槽位注册（0.4.0+，宽侧栏才渲染）。
+		 * 宿主把它放在头部最右的按钮组里；注入的 CSS 用 flex order 把该组调到
+		 * 「搜索」左侧，并按宿主的 28px 动作按钮尺寸与主题 token 给按钮上样式。 */
+		var GRID_ENTRY_STYLE_ID = "dsh-project-hub-grid-entry-style";
+
+		function toggleProjectPanel() {
+			try {
+				if (!layout || typeof layout.selectPanel !== "function") {
+					reportClient("mounted", { stage: "grid-entry-error", reason: "layout-unavailable" });
+					return;
+				}
+				var active = false;
+				try {
+					if (layout.panelInfo && typeof layout.panelInfo.getSnapshot === "function") {
+						active = layout.panelInfo.getSnapshot().activePanelId === PANEL_ID;
+					}
+				} catch (error) { active = false; }
+				layout.selectPanel(active ? null : PANEL_ID);
+				reportClient("mounted", { stage: "grid-entry-click", active: active, target: active ? null : PANEL_ID });
+			} catch (error) {
+				reportClient("mounted", { stage: "grid-entry-error", reason: "select-panel-failed", message: messageOf(error).slice(0, 200) });
+			}
+		}
+
+		function ensureGridEntryStyles() {
+			try {
+				if (typeof document === "undefined" || !document.head) return function () {};
+				if (document.getElementById(GRID_ENTRY_STYLE_ID)) return function () {};
+				var style = document.createElement("style");
+				style.id = GRID_ENTRY_STYLE_ID;
+				style.textContent = [
+					/* 标题 → 四格 → 搜索 → 其他动作；搜索槽原生的 margin-left:auto 推力改由四格按钮组承担 */
+					"[data-sidebar-workspace-header] > div:has([data-ph-grid-entry]) { order: 1; margin-left: auto; }",
+					"[data-sidebar-workspace-header] > div:has(input) { order: 2; margin-left: 0; }",
+					"[data-sidebar-workspace-header] > div:not(:has([data-ph-grid-entry])):not(:has(input)) { order: 3; }",
+					"[data-sidebar-workspace-header] .dsh-project-hub-grid-entry { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }",
+					"@media (hover: hover) { [data-sidebar-workspace-header] .dsh-project-hub-grid-entry:hover { background: var(--dsw-alias-interactive-bg-hover); } }",
+					"[data-sidebar-workspace-header] .dsh-project-hub-grid-entry:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -2px; }"
+				].join("\n");
+				document.head.appendChild(style);
+				return function () { try { style.remove(); } catch (error) { /* 忽略 */ } };
+			} catch (error) {
+				return function () {};
+			}
+		}
+
+		function SidebarGridEntry() {
+			if (react && typeof react.useEffect === "function") {
+				react.useEffect(function () {
+					reportClient("mounted", { stage: "grid-entry-rendered", slot: "sidebar.workspaces.header.action" });
+				}, []);
+			}
+			return h("button", {
+				type: "button",
+				className: "dsh-project-hub-grid-entry",
+				"data-ph-grid-entry": "",
+				"aria-label": t("gridEntry"),
+				title: t("gridEntry"),
+				onClick: toggleProjectPanel
+			}, h(GridEntryIcon));
+		}
+
+		var disposeGridEntryStyle = ensureGridEntryStyles();
+		try {
+			if (typeof ctx.effect === "function") {
+				ctx.effect(function () { return disposeGridEntryStyle; }, NS + ": grid entry style");
+			}
+		} catch (error) {
+			/* 样式注入失败只影响外观 */
+		}
+
 		try {
 			beacon("slots-wait", { hasSlots: !!(ctx && ctx.slots) });
 			ctx.slots.inject("main", function () {
@@ -1114,6 +1353,10 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 						label: function () { return t("nav"); }
 					}, function (owner) { return h(FolderIcon, owner || {}); }, "row");
 
+					var disposeGridEntry = registerSafely({
+						name: "sidebar.workspaces.header.action", id: "dsh-project-hub-grid-entry", order: 4, locale: NS
+					}, SidebarGridEntry, "grid-entry");
+
 					console.warn("[dsh-project-hub] client mounted (panel + sidebar entry)");
 					beacon("slots-registered", { panel: PANEL_ID });
 					reportClient("mounted", { panelId: PANEL_ID, services: servicesReady() });
@@ -1126,6 +1369,7 @@ window.__ModuleLoader__.load({ id: "dsh-project-hub", factory: (require) => {
 						}
 						if (typeof disposeRow === "function") disposeRow();
 						if (typeof disposePanel === "function") disposePanel();
+						if (typeof disposeGridEntry === "function") disposeGridEntry();
 					};
 				});
 			});

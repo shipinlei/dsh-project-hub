@@ -91,6 +91,8 @@ let panelDef = null;
 let panelComp = null;
 let rowDef = null;
 let rowComp = null;
+let gridDef = null;
+let gridComp = null;
 
 function makeCtx(overrides) {
 	const services = Object.assign({}, fakeServices, overrides && overrides.services);
@@ -110,6 +112,7 @@ function makeCtx(overrides) {
 			inject(name, cb) { return cb(); },
 			register(def, comp) {
 				if (def.name === "main") { panelDef = def; panelComp = comp; }
+				else if (def.name === "sidebar.workspaces.header.action") { gridDef = def; gridComp = comp; }
 				else { rowDef = def; rowComp = comp; }
 				return function dispose() {};
 			}
@@ -213,6 +216,7 @@ assert.ok(joined.includes("项目工作台"), "首帧应渲染标题: " + joined
 assert.ok(joined.includes("正在读取项目…"), "首帧应渲染加载态");
 assert.ok(joined.includes("刷新"), "首帧应渲染刷新按钮");
 assert.ok(joined.includes("按工作区组织会话"), "首帧应渲染副标题");
+assert.ok(joined.includes("列数"), "首帧应渲染列数选择");
 
 const rowTree = rowComp({ size: 16 });
 const svgNode = (function find(node) {
@@ -227,6 +231,31 @@ const svgNode = (function find(node) {
 })(rowTree);
 assert.ok(svgNode, "侧栏图标应渲染为 svg");
 assert.strictEqual(svgNode.props.width, 16, "图标尺寸应跟随 owner.size");
+
+// ── 侧栏工作区头部四格入口（header.action 槽位） ─────────
+const panelSelections = [];
+mod.apply(makeCtx({ services: { layout: { panelInfo: { getSnapshot: function () { return { activePanelId: null }; } }, selectPanel: function (id) { panelSelections.push(id); } } } }));
+assert.ok(gridDef, "应注册 sidebar.workspaces.header.action 槽位");
+assert.strictEqual(gridDef.name, "sidebar.workspaces.header.action");
+assert.strictEqual(gridDef.id, "dsh-project-hub-grid-entry");
+const gridTree = gridComp({ busy: false, addWorkspace: function () {} });
+assert.strictEqual(gridTree.type, "button");
+assert.strictEqual(gridTree.props["aria-label"], "打开项目工作台", "四格按钮应有可读 aria-label");
+assert.strictEqual(gridTree.props.title, "打开项目工作台");
+assert.ok(typeof gridTree.props.onClick === "function");
+const gridRects = [];
+(function findRects(node) {
+	if (!node) return;
+	if (node.type === "rect") gridRects.push(node);
+	(node.children || []).forEach(findRects);
+})(gridTree);
+assert.strictEqual(gridRects.length, 4, "四格图标应包含 4 个格子");
+assert.strictEqual(gridRects[0].props.width, gridRects[1].props.width, "四格尺寸应一致");
+gridTree.props.onClick();
+assert.deepStrictEqual(panelSelections, ["dsh-project-hub"], "点击四格入口应切到项目工作台面板");
+mod.apply(makeCtx({ services: { layout: { panelInfo: { getSnapshot: function () { return { activePanelId: "dsh-project-hub" }; } }, selectPanel: function (id) { panelSelections.push(id); } } } }));
+gridComp({ busy: false }).props.onClick();
+assert.deepStrictEqual(panelSelections, ["dsh-project-hub", null], "面板已激活时再次点击应返回会话");
 
 console.log("SMOKE OK");
 console.log("apply 注册：", panelDef.key, "/", rowDef.id, "/ order", rowDef.order, "/ label", rowDef.label());

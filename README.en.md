@@ -38,7 +38,10 @@ This plugin fills those gaps without touching DSH internals or session data:
 
 ## Features
 
-- **Project cards**: name, path (click to copy), session count, last activity, description, default preset/model/reasoning badges;
+- **Project cards**: rounded icon (auto-matched from the project name, or custom), name, path (click to copy), session count, last activity, description, default preset/model/reasoning badges;
+- **Side-by-side grid and column count**: the project list is a responsive grid (default "Auto", usually about two columns); the top-right control switches Auto / 1 / 2 / 3 / 4 columns, stored in browser localStorage;
+- **Project icons**: without a custom icon, a preset SVG icon is picked from the project name (colours follow the theme); in Settings you can choose a preset, enter an emoji / characters, or click Auto to restore;
+- **Sidebar grid entry**: a four-square icon button sits in the sidebar "Workspaces" header, just left of the search button; click it to open or close the project workbench (wide sidebar only, hidden while search is expanded);
 - **Session list**: newest first, click to open;
 - **New session**: creates in the project directory, applies the project defaults, then opens it;
 - **Settings**: edit description and defaults (stored in `<profile>/.dsh-project-hub/state.json`, keyed by workspace id);
@@ -50,7 +53,7 @@ This plugin fills those gaps without touching DSH internals or session data:
 
 ### Requirements
 
-- DeepSeek Harness `0.2.x` (`engines.dsh = ">=0.2.0-rc.2 <0.3.0-0"`, tested on **0.2.2-rc.1 desktop**);
+- DeepSeek Harness `0.2.x - 0.4.x` (`engines.dsh = ">=0.2.0-rc.2 <0.5.0-0"`; originally tested on **0.2.2-rc.1 desktop**, this branch is adapted for **0.4.0-rc.1**);
 - A DSH profile (the desktop app uses `desktop`).
 
 ### Option A — `plugin_manager`
@@ -83,16 +86,16 @@ curl http://127.0.0.1:<port>/dsh-project-hub/api/health
 ## Usage
 
 1. **Memory isolation**: open the Projects panel and click "Isolate memory per project" — this writes `storageScope=workspaces` through the official settings service and takes effect immediately; "Share one global memory" rolls it back.
-2. **Project defaults**: project card → Settings, fill in description / preset / model / reasoning, save.
+2. **Project defaults and icon**: project card → Settings, change the icon (preset / emoji / auto) and fill in description / preset / model / reasoning, save. Clicking the card icon opens Settings too.
 3. **New session per project**: project card → New session — the session's cwd is the project directory and the defaults are applied automatically.
 4. **Rules**: project card → Project rules — hierarchical rule files with excerpts, in the official order.
 5. **Sidebar grouping**: applied at startup by default. To opt out, click "Leave as is" in the sidebar-ordering bar; afterwards use the sidebar's own "View options" to switch freely.
 
 ## Compatibility
 
-- Tested on DSH `0.2.2-rc.1` desktop (Windows, Electron, `dsh-app://` page);
+- Adapted for DSH `0.4.0-rc.1` desktop (Windows) — since `0.4` the workspace entity (`WorkspaceEntity`) no longer carries `path`, so `GET /dsh-project-hub/api/rules?workspaceId=` resolves the main directory via `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)` (the legacy direct `workspace.path` fallback is kept, so `0.2` behaviour is unchanged);
 - Plain Web profiles should work too. On desktop the HTTP routes go through the host auth gate; the plugin skips the browser-credential check for the desktop profile the same way the official `dshmarket` plugin does (`/health` is a loopback-only diagnostic endpoint);
-- The official `sidebar.workspaces` slot is **not** replaced; grouping is switched via `uiWorkspace.view.setGroupBy()`;
+- The official `sidebar.workspaces` slot is **not** replaced; grouping is switched via `uiWorkspace.view.setGroupBy()` (`0.4.0-rc.1` still keeps that field at runtime, though it is no longer declared in the types; if a later host removes it, the plugin degrades to a "no sidebar view interface" notice without affecting the rest of the panel);
 - The Claude Code style skin (`dsh-claude-style`) forces a flat date view on every page load; the plugin integrates via its `dsh-claude-toggle-date-view` event plus the body attribute. If a skin update changes that contract, the worst case is "grouping applied once at startup".
 
 ## Known limitations
